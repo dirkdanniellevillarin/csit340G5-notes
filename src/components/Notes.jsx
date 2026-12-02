@@ -1,66 +1,71 @@
-import NoteCard from './NoteCard.jsx'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import NoteCard from "./NoteCard.jsx";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 
-const startingNotes = [
-  {
-    id: 1,
-    title: 'Review map and filter',
-    body: 'Redo the TodoMVC steps without looking at the guide.',
-  },
-  {
-    id: 2,
-    title: 'Prepare for the quiz',
-    body: 'Practice writing one handler for many inputs.',
-  },
-]
+const API_URL = import.meta.env.VITE_API_URL;
 
 function Notes() {
-  const [notes, setNotes] = useState(() => {
-    const saved = localStorage.getItem('notes')
-    return saved ? JSON.parse(saved) : startingNotes
-  })
-    const [form, setForm] = useState(() => {
-        const saved = localStorage.getItem('draft')
-        return saved ? JSON.parse(saved) : { title: '', body: '' }
-    })
-  const [search, setSearch] = useState('')
-  const titleRef = useRef(null)
+  const [notes, setNotes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(() => {
+    const saved = localStorage.getItem("draft");
+    return saved ? JSON.parse(saved) : { title: "", body: "" };
+  });
+  const [search, setSearch] = useState("");
+  const titleRef = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem('notes', JSON.stringify(notes))
-  }, [notes])
+    let ignore = false;
+    async function loadNotes() {
+      try {
+        const res = await fetch(API_URL + "/notes");
+        if (!res.ok) {
+          throw new Error("The server answered " + res.status);
+        }
+        const data = await res.json();
+        if (!ignore) setNotes(data);
+      } catch (err) {
+        if (!ignore) setError(err.message);
+      }
+      if (!ignore) setLoading(false);
+    }
+    loadNotes();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
     const id = setTimeout(() => {
-      localStorage.setItem('draft', JSON.stringify(form))
-    }, 1000)
-    return () => clearTimeout(id)
-  }, [form])
+      localStorage.setItem("draft", JSON.stringify(form));
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [form]);
 
   function handleChange(e) {
-    const { name, value } = e.target
-    setForm((prev) => ({ ...prev, [name]: value }))
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   }
 
   function handleSubmit(e) {
-    e.preventDefault()
-    const title = form.title.trim()
-    const body = form.body.trim()
-    if (title === '' || body === '') return
-    setNotes((prev) => [...prev, { id: crypto.randomUUID(), title, body }])
-    setForm({ title: '', body: '' })
-    titleRef.current.focus()
+    e.preventDefault();
+    const title = form.title.trim();
+    const body = form.body.trim();
+    if (title === "" || body === "") return;
+    setNotes((prev) => [...prev, { id: crypto.randomUUID(), title, body }]);
+    setForm({ title: "", body: "" });
+    titleRef.current.focus();
   }
 
   const handleDelete = useCallback((id) => {
-    setNotes((prev) => prev.filter((note) => note.id !== id))
-  }, [])
+    setNotes((prev) => prev.filter((note) => note.id !== id));
+  }, []);
 
   const visibleNotes = useMemo(() => {
     return notes.filter((note) =>
-      note.title.toLowerCase().includes(search.toLowerCase())
-    )
-  }, [notes, search])
+      note.title.toLowerCase().includes(search.toLowerCase()),
+    );
+  }, [notes, search]);
 
   return (
     <div className="grid min-h-screen grid-cols-[420px_1fr]">
@@ -70,7 +75,9 @@ function Notes() {
         </h1>
 
         <div>
-          <p className="mb-2 text-[13px] font-normal tracking-wide text-[#949494]">SEARCH</p>
+          <p className="mb-2 text-[13px] font-normal tracking-wide text-[#949494]">
+            SEARCH
+          </p>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -80,7 +87,9 @@ function Notes() {
         </div>
 
         <form className="grid gap-3" onSubmit={handleSubmit}>
-          <p className="text-[13px] font-normal tracking-wide text-[#949494]">NEW NOTE</p>
+          <p className="text-[13px] font-normal tracking-wide text-[#949494]">
+            NEW NOTE
+          </p>
           <input
             ref={titleRef}
             name="title"
@@ -114,12 +123,12 @@ function Notes() {
               className="relative min-h-32 bg-white px-6 py-5 shadow-[0_2px_4px_0_rgba(0,0,0,0.2),0_25px_50px_0_rgba(0,0,0,0.1)]"
             >
               <NoteCard
-                    id={note.id}
-                    title={note.title}
-                    body={note.body}
-                    onDelete={handleDelete}
-                />
-                <button
+                id={note.id}
+                title={note.title}
+                body={note.body}
+                onDelete={handleDelete}
+              />
+              <button
                 type="button"
                 onClick={() => handleDelete(note.id)}
                 aria-label={`Delete note: ${note.title}`}
@@ -130,12 +139,14 @@ function Notes() {
             </li>
           ))}
         </ul>
-        {visibleNotes.length === 0 && (
+        {loading && <p className="text-lg text-[#949494]">Loading notes...</p>}
+        {error && <p className="text-lg text-[#b83f45]">{error}</p>}
+        {!loading && !error && visibleNotes.length === 0 && (
           <p className="text-lg text-[#949494]">No notes found</p>
         )}
       </section>
     </div>
-  )
+  );
 }
 
-export default Notes
+export default Notes;
